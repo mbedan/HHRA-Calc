@@ -42,7 +42,7 @@ def validate_hq(value: Any) -> float:
 
 
 def resolve_target_hq(cfg: dict[str, Any], ask: Callable[[str], str] = input) -> float:
-    """Return the run's target HQ, asking the user when the config leaves it unset (R6.2)."""
+    """Return the run's target HQ, asking the user when the config leaves it unset."""
     if cfg.get("target_hq") is not None:
         return validate_hq(cfg["target_hq"])
     while True:
