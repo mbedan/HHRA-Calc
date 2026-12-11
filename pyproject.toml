@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hhra-calc"
+version = "0.0.1"
+description = "Human health risk assessment calculations (USEPA CERCLA framework) with report-ready Excel output"
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0", "openpyxl>=3.1", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+hhra = "hhra.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hhra*"]
+
+[tool.setuptools.package-data]
+hhra = ["*.yaml"]

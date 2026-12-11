@@ -1,0 +1,56 @@
+# HHRA-Calc
+
+Python engine for human health risk assessment (HHRA) calculations under the USEPA CERCLA framework.
+It takes a multi-media concentration dataset, reduces it with documented rules, derives exposure point
+concentrations (EPCs) using ProUCL 5.2 output (through ProUCL Ripper), and calculates cancer risk and
+hazard for multiple receptors and exposure pathways. Output is a report-ready Excel workbook in RAGS Part D style.
+
+**Status:** v0.0.1 scaffold. It includes the run configuration, the duplicate resolver (R3.3), the EPC
+selection rule and the input template. The remaining data reduction rules, the risk engine and the report
+writer come next.
+
+## Workflow
+
+1. Fill in the concentration data template (`hhra template` writes it).
+2. Data reduction: QC, units, duplicates, COPC screen; writes the ProUCL input files.
+3. Run ProUCL 5.2, then ProUCL Ripper, on those files.
+4. EPC step: reads the Ripper export; EPC = max suggested UCL, capped at the max detect.
+5. Risk engine: intakes, ELCR and HQ per receptor, medium and route.
+6. Report writer: formatted Excel tables.
+
+## Decisions to date
+
+| Topic | Decision |
+| --- | --- |
+| Platform | Python engine, Excel inputs, libraries and outputs; optional Streamlit UI later |
+| Inputs | USEPA defaults (RSL User's Guide, RAGS A/E/F, VISL) first; California values later |
+| Field duplicates | Both detects: max. Both non-detects: min. Detect beats non-detect |
+| Target HQ | Asked for at each run (0.1 or 1) unless set in the run config |
+| EPC | Maximum of ProUCL suggested UCLs, capped at the maximum detect |
+
+Design spec and full data reduction rule set: the "HHRA calculator: design spec and data model" doc
+(link in `docs/README.md`). Rule IDs (R1.1 ... R6.10) in code and `hhra/rules_default.yaml` match that doc.
+
+## Setup
+
+```
+python -m venv .venv
+.venv\Scripts\activate        # Windows  (source .venv/bin/activate on macOS/Linux)
+pip install -e .[dev]
+hhra template data_template.xlsx
+pytest
+```
+
+## Layout
+
+```
+hhra/
+  config.py            run config + THQ prompt
+  rules_default.yaml   default rules (override per run in config.yaml)
+  reduce/              data reduction rules
+  epc.py               EPC selection
+  io/template.py       input data template
+  cli.py               `hhra` command
+tests/
+docs/
+```

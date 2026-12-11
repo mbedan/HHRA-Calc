@@ -1,0 +1,55 @@
+# Default data reduction and calculation rules (v1 draft).
+# Rule IDs match the "Data reduction rules" tab of the design spec.
+# Copy any block into a run's config.yaml to override it for that run.
+
+target_risk: 1.0e-6
+
+# R6.2 - Target hazard quotient. Left null on purpose: the app asks for 0.1 or 1
+# at each run unless the run config sets it.
+target_hq: null
+
+duplicates:            # R3.3 (decided 2026-12-10)
+  both_detects: max    # max | mean
+  both_nondetects: min # min
+  mixed: detect        # a detect always wins over a non-detect
+
+reanalysis:            # R2.6
+  prefer_reportable_flag: true
+  fallback: detect_then_max_detect_then_min_limit
+
+qualifiers:            # R2.1 - R2.4
+  rejected: [R]
+  nondetect: [U, UJ]
+  blank_detects: keep  # keep | nondetect
+  nondetect_limit: rl  # rl | mdl
+
+water_fraction: total  # R1.5: total | dissolved
+exclude_tics: true     # R1.4
+
+units:                 # R3.1
+  soil: mg/kg
+  sediment: mg/kg
+  water: ug/L
+  air: ug/m3
+
+depth_intervals_ft:    # R5.2
+  surface: [0, 2]
+  surface_subsurface: [0, 10]
+
+groundwater_window:    # R5.4
+  mode: years          # years | latest_event | all | range
+  years: 2
+
+summing:               # R4.1
+  nondetects_as: zero  # zero | half_limit
+
+copc:                  # R6.3 - R6.8
+  essential_nutrients: [Calcium, Magnesium, Potassium, Sodium]
+  low_frequency_exclusion: false
+  background_exclusion: false
+
+epc:                   # R6.10 and EPC rule (decided 2026-12-10)
+  ucl_choice: max_suggested
+  min_results_for_ucl: 8
+  min_detects_for_ucl: 5
+  cap_at_max_detect: true
