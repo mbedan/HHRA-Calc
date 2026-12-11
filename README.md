@@ -12,11 +12,12 @@ writer come next.
 ## Workflow
 
 1. Fill in the concentration data template (`hhra template` writes it).
-2. Data reduction: QC, units, duplicates, COPC screen; writes the ProUCL input files.
-3. Run ProUCL 5.2, then ProUCL Ripper, on those files.
-4. EPC step: reads the Ripper export; EPC = max suggested UCL, capped at the max detect.
-5. Risk engine: intakes, ELCR and HQ per receptor, medium and route.
-6. Report writer: formatted Excel tables.
+2. Data reduction: QC, units, duplicates, sites, exposure areas, depths; produces the HHRA dataset and data summary.
+3. COPC selection on the prepared dataset (all detects by default; optional screen); writes the ProUCL input files.
+4. Run ProUCL 5.2, then ProUCL Ripper, on those files.
+5. EPC step: reads the Ripper export; EPC = max suggested UCL, capped at the max detect.
+6. Risk engine: intakes, ELCR and HQ per receptor, medium and route.
+7. Report writer: formatted Excel tables.
 
 ## Decisions to date
 
@@ -27,9 +28,10 @@ writer come next.
 | Field duplicates | Both detects: max. Both non-detects: min. Detect beats non-detect |
 | Target HQ | Asked for at each run (0.1 or 1) unless set in the run config |
 | EPC | Maximum of ProUCL suggested UCLs, capped at the maximum detect |
+| COPC selection | Separate step after the HHRA dataset is prepared; all detects are COPCs by default, screen optional (app asks) |
 
 Design spec and full data reduction rule set: the "HHRA calculator: design spec and data model" doc
-(link in `docs/README.md`). Rule IDs (R1.1 ... R6.10) in code and `hhra/rules_default.yaml` match that doc.
+(link in `docs/README.md`). Rule IDs (R1.1 ... R7.9) in code and `hhra/rules_default.yaml` match that doc.
 
 ## Setup
 

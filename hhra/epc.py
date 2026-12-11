@@ -1,4 +1,4 @@
-"""EPC selection (spec: 'EPC selection and ProUCL integration'; rule R6.10)."""
+"""EPC selection (spec: 'EPC selection and ProUCL integration'; rule R7.9)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
