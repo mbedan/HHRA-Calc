@@ -5,4 +5,10 @@
 - Decided by Mike: duplicates (both detects: max; both NDs: min; detect beats ND); target HQ is asked
   for at each run (0.1 or 1); EPC = max suggested ProUCL UCL, capped at the max detect.
 - Equations follow the current USEPA RSL User's Guide so results can be checked against the RSL calculator.
+  The engine is RBC-based like Mike's Prelim_RiskCalcs workbook: solve for a concentration per receptor,
+  route and endpoint, combine routes as reciprocals, then ELCR = EPC/RBC x TR and HQ = EPC/RBC x THQ.
+- Decided 2026-12-21: UCL EPCs need >= 4 detections and >= 10 results by default (ProUCL 5.2 user's guide),
+  both configurable per run; the oral-to-dermal GIABS adjustment is applied once; target-organ HIs are a
+  separate table; cumulative medium combinations are set per run. Keep `tests/workbook_fixtures.py` keyed to
+  the workbook, and check new equations against it.
 - Run `pytest` before pushing.

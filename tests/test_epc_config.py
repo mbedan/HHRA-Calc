@@ -17,6 +17,20 @@ def test_epc_insufficient_data():
     assert select_epc([1.0], max_detect=2, n_results=6, n_detects=6).value == 2
 
 
+def test_epc_default_thresholds_follow_proucl_guidance():
+    """4 detections and 10 results (ProUCL 5.2 user's guide, USEPA 2022)."""
+    assert select_epc([1.0], max_detect=2, n_results=10, n_detects=4).value == 1.0
+    assert select_epc([1.0], max_detect=2, n_results=9, n_detects=4).value == 2
+    assert select_epc([1.0], max_detect=2, n_results=10, n_detects=3).value == 2
+
+
+def test_epc_thresholds_are_configurable():
+    """A site that derives a UCL from 8 results sets the threshold for that run."""
+    cfg = load_config()["epc"]
+    assert cfg["min_results_for_ucl"] == 10 and cfg["min_detects_for_ucl"] == 4
+    assert select_epc([1.0], max_detect=2, n_results=8, n_detects=4, min_results=8).value == 1.0
+
+
 def test_epc_override_needs_reason():
     with pytest.raises(ValueError):
         select_epc([1.0], 2, 12, 9, override=1.5)

@@ -5,9 +5,10 @@ It takes a multi-media concentration dataset, reduces it with documented rules, 
 concentrations (EPCs) using ProUCL 5.2 output (through ProUCL Ripper), and calculates cancer risk and
 hazard for multiple receptors and exposure pathways. Output is a report-ready Excel workbook in RAGS Part D style.
 
-**Status:** v0.0.1 scaffold. It includes the run configuration, the duplicate resolver (R3.3), the EPC
-selection rule and the input template. The remaining data reduction rules, the risk engine and the report
-writer come next.
+**Status:** v0.0.2. It includes the run configuration, the duplicate resolver (R3.3), the EPC selection
+rule, the input template, the toxicity and exposure-factor libraries, the RBC equations (soil and sediment
+ingestion and dermal, water ingestion and dermal) and the risk module. The remaining data reduction rules,
+the inhalation routes and the report writers come next.
 
 ## Workflow
 
@@ -27,9 +28,14 @@ writer come next.
 | Field duplicates | Both detects: max. Both non-detects: min. Detect beats non-detect |
 | Target HQ | Asked for at each run (0.1 or 1) unless set in the run config |
 | EPC | Maximum of ProUCL suggested UCLs, capped at the maximum detect |
+| UCL thresholds | At least 4 detections and 10 results (ProUCL 5.2 user's guide, USEPA 2022); both configurable per run |
+| Dermal criteria | Oral-to-dermal GIABS adjustment applied once |
+| Target-organ HI | Reported as a separate table, where the total HI exceeds 1 |
+| Cumulative media | Named combinations set per run; a standard set ships as the default |
+| Output | Two styles: RAGS Part D tables and the Prelim_RiskCalcs style (`output.style`) |
 
-Design spec and full data reduction rule set: the "HHRA calculator: design spec and data model" doc
-(link in `docs/README.md`). Rule IDs (R1.1 ... R6.10) in code and `hhra/rules_default.yaml` match that doc.
+Design spec and full data reduction rule set: the "HHRA calculator: design spec and data model" doc, and
+the mapping plan from Prelim_RiskCalcs.xlsx into this engine (links in `docs/README.md`). Rule IDs (R1.1 ... R6.10) in code and `hhra/rules_default.yaml` match that doc.
 
 ## Setup
 
@@ -48,6 +54,9 @@ hhra/
   config.py            run config + THQ prompt
   rules_default.yaml   default rules (override per run in config.yaml)
   reduce/              data reduction rules
+  libraries.py         toxicity and exposure-factor libraries
+  rbc.py               risk-based concentrations (RSL equations solved for concentration)
+  risk.py              ELCR, HQ, totals, contributions, target-organ HIs
   epc.py               EPC selection
   io/template.py       input data template
   cli.py               `hhra` command
