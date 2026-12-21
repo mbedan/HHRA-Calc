@@ -2,7 +2,8 @@
 import pytest
 
 from hhra.rbc import CANCER, NONCANCER, Targets, combine, dermal_soil_rbc, ingestion_rbc
-from hhra.risk import (ChemicalResult, cumulative, format_contribution, organ_hazard_table,
+from hhra.risk import (ChemicalResult, cumulative, format_contribution,
+                       format_cumulative_risk, format_hazard_index, organ_hazard_table,
                        summarize)
 
 from .workbook_fixtures import SURFACE_SOIL_EPC, exposure, toxicity
@@ -79,3 +80,40 @@ def test_cumulative_combinations_come_from_the_run():
     assert out["Surface soil and groundwater"]["total_risk"] == pytest.approx(
         soil.total_risk + water.total_risk)
     assert cumulative([soil, water], {"Sediment and surface water": ["Sediment"]}) == {}
+
+
+@pytest.mark.parametrize("value,text", [
+    # Cumulative values print to one significant figure (Mike, 2026-12-21).
+    (8.684455634246576e-05, "9E-05"),
+    (2.4837627950097844e-05, "2E-05"),
+    (2.944828841976517e-06, "3E-06"),
+    (None, "--"),
+])
+def test_cumulative_risk_prints_to_one_significant_figure(value, text):
+    assert format_cumulative_risk(value) == text
+
+
+@pytest.mark.parametrize("value,text", [
+    (3.788414244286149, "4"),
+    (1.0476411334589042, "1"),
+    (0.35344559402283104, "0.4"),
+    (147.58654472660257, "100"),
+    (0.043233849476678084, "0.04"),
+    (None, "--"),
+])
+def test_hazard_index_prints_to_one_significant_figure(value, text):
+    assert format_hazard_index(value) == text
+
+
+def test_rounding_is_display_only():
+    """Stored values keep full precision so totals and contributions still add up."""
+    result = scenario("Resident")
+    assert result.hazard_index == pytest.approx(3.788414244286149, rel=1e-12)
+    assert format_hazard_index(result.hazard_index) == "4"
+    assert sum(c.hq_contribution for c in result.chemicals if c.hq_contribution) == pytest.approx(1.0)
+
+
+def test_cumulative_rows_carry_their_printed_text():
+    soil = scenario("Resident", medium="Surface Soil")
+    out = cumulative([soil], {"Surface soil": ["Surface Soil"]})["Surface soil"]
+    assert out["total_risk_text"] == "9E-05" and out["hazard_index_text"] == "4"

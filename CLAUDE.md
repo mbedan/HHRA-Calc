@@ -11,4 +11,6 @@
   both configurable per run; the oral-to-dermal GIABS adjustment is applied once; target-organ HIs are a
   separate table; cumulative medium combinations are set per run. Keep `tests/workbook_fixtures.py` keyed to
   the workbook, and check new equations against it.
+- Cumulative cancer risks and hazard indices, by medium and by receptor, print to ONE significant figure
+  (HI 3.79 shows as 4, risk 8.7E-05 as 9E-05). Round on output only; stored values stay full precision.
 - Run `pytest` before pushing.

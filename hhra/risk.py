@@ -7,11 +7,14 @@ Totals are sums down the COPC column; percent contribution is each chemical's sh
 """
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .rbc import CANCER, NONCANCER, Targets
 
+#: Cumulative risks and hazard indices print to this many significant figures.
+CUMULATIVE_SIG_FIGS = 1
 #: Contribution below this fraction prints as "<0.1%" rather than a number.
 CONTRIBUTION_FLOOR = 0.001
 #: A chemical is a primary contributor at or above these, where the total exceeds them.
@@ -111,6 +114,41 @@ def format_contribution(value: float | None) -> str:
     return f"{value * 100:.1f}%"
 
 
+def round_to_significant(value: float, digits: int = CUMULATIVE_SIG_FIGS) -> float:
+    """Round to a number of significant figures."""
+    if not value:
+        return 0.0
+    factor = 10 ** (digits - 1 - math.floor(math.log10(abs(value))))
+    return round(value * factor) / factor
+
+
+def format_cumulative_risk(value: float | None, digits: int = CUMULATIVE_SIG_FIGS) -> str:
+    """Cumulative cancer risk as the tables print it: one significant figure, 9E-05.
+
+    Cumulative risks and hazard indices by medium and by receptor carry one significant
+    figure (Mike, 2026-12-21). Rounding happens only on the way out; the stored values
+    stay full precision so totals and contributions still add up.
+    """
+    if value is None:
+        return "--"
+    if value == 0:
+        return "0"
+    return f"{round_to_significant(value, digits):.{digits - 1}E}"
+
+
+def format_hazard_index(value: float | None, digits: int = CUMULATIVE_SIG_FIGS) -> str:
+    """Cumulative hazard index as the tables print it: one significant figure, so 3.79 is 4."""
+    if value is None:
+        return "--"
+    if value == 0:
+        return "0"
+    rounded = round_to_significant(value, digits)
+    exponent = math.floor(math.log10(abs(rounded)))
+    if exponent >= digits - 1:
+        return f"{rounded:.0f}"
+    return f"{rounded:.{digits - 1 - exponent}f}"
+
+
 def cumulative(scenarios: list[ScenarioResult], combinations: dict[str, list[str]],
                receptor: str | None = None) -> dict[str, dict[str, float]]:
     """Sum named combinations of exposure media for a receptor.
@@ -126,9 +164,13 @@ def cumulative(scenarios: list[ScenarioResult], combinations: dict[str, list[str
                 and (receptor is None or s.receptor == receptor)]
         if not rows:
             continue
+        total_risk = sum(s.total_risk for s in rows)
+        hazard_index = sum(s.hazard_index for s in rows)
         out[label] = {
-            "total_risk": sum(s.total_risk for s in rows),
-            "hazard_index": sum(s.hazard_index for s in rows),
+            "total_risk": total_risk,
+            "hazard_index": hazard_index,
+            "total_risk_text": format_cumulative_risk(total_risk),
+            "hazard_index_text": format_hazard_index(hazard_index),
             "media": [s.medium for s in rows],
         }
     return out
