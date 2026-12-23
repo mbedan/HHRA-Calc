@@ -117,3 +117,28 @@ def test_cumulative_rows_carry_their_printed_text():
     soil = scenario("Resident", medium="Surface Soil")
     out = cumulative([soil], {"Surface soil": ["Surface Soil"]})["Surface soil"]
     assert out["total_risk_text"] == "9E-05" and out["hazard_index_text"] == "4"
+
+
+@pytest.mark.parametrize("value,risk_text,hq_text", [
+    # Chemical rows carry two significant figures (Mike, 2026-12-23).
+    (2.4710622309197648e-05, "2.5E-05", "2.5E-05"),
+    (8.684455634246576e-05, "8.7E-05", "8.7E-05"),
+    (0.07871415525114156, "7.9E-02", "0.079"),
+    (1.9774200913242006, "2.0E+00", "2.0"),
+    (None, "--", "--"),
+])
+def test_chemical_rows_print_to_two_significant_figures(value, risk_text, hq_text):
+    from hhra.risk import format_chemical_hq, format_chemical_risk
+    assert format_chemical_risk(value) == risk_text
+    assert format_chemical_hq(value) == hq_text
+
+
+def test_the_rows_round_but_the_stored_values_do_not():
+    """Only the summary tables round; the data and EPC tables print what the engine holds."""
+    from hhra.risk import format_chemical_hq, format_chemical_risk
+    result = scenario("Industrial Worker")
+    pfoa = next(c for c in result.chemicals if c.cas_rn == "335-67-1")
+    assert pfoa.risk == pytest.approx(2.4710622309197648e-05, rel=1e-12)
+    assert format_chemical_risk(pfoa.risk) == "2.5E-05"
+    assert format_chemical_hq(pfoa.hq) == "0.079"
+    assert format_cumulative_risk(result.total_risk) == "2E-05"

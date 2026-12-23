@@ -36,6 +36,7 @@ the inhalation routes and the report writers come next.
 | UCL thresholds | At least 4 detections and 10 results (ProUCL 5.2 user's guide, USEPA 2022); both configurable per run |
 | Dermal criteria | Oral-to-dermal GIABS adjustment applied once |
 | Target-organ HI | Reported as a separate table, where the total HI exceeds 1 |
+| Rounding | Summary tables only: one significant figure for cumulative values, two for chemical rows |
 | Cumulative media | Named combinations set per run; a standard set ships as the default |
 | Output | Two styles: RAGS Part D tables and the Prelim_RiskCalcs style (`output.style`) |
 

@@ -38,7 +38,7 @@ def grouped():
     frame["Analytical Group"] = "SVOCs"
     frame["Method Detection Limit"] = 0.001
     frame["Reporting Limit"] = 0.01
-    return convert(frame, grouping=Grouping.from_dict(SETTINGS))
+    return convert(frame, grouping=Grouping.from_dict(SETTINGS), drop_rejected=False)
 
 
 def test_a_result_can_sit_in_more_than_one_depth_group(grouped):

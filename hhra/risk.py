@@ -15,6 +15,8 @@ from .rbc import CANCER, NONCANCER, Targets
 
 #: Cumulative risks and hazard indices print to this many significant figures.
 CUMULATIVE_SIG_FIGS = 1
+#: Chemical-specific risks and hazard quotients print to this many significant figures.
+CHEMICAL_SIG_FIGS = 2
 #: Contribution below this fraction prints as "<0.1%" rather than a number.
 CONTRIBUTION_FLOOR = 0.001
 #: A chemical is a primary contributor at or above these, where the total exceeds them.
@@ -123,11 +125,12 @@ def round_to_significant(value: float, digits: int = CUMULATIVE_SIG_FIGS) -> flo
 
 
 def format_cumulative_risk(value: float | None, digits: int = CUMULATIVE_SIG_FIGS) -> str:
-    """Cumulative cancer risk as the tables print it: one significant figure, 9E-05.
+    """Cumulative cancer risk as the summary tables print it: one significant figure, 9E-05.
 
     Cumulative risks and hazard indices by medium and by receptor carry one significant
-    figure (Mike, 2026-12-21). Rounding happens only on the way out; the stored values
-    stay full precision so totals and contributions still add up.
+    figure, chemical rows two (Mike, 2026-12-21 and 2026-12-23). Rounding belongs to the
+    report writers, and only to the summary tables: the stored values stay full precision,
+    the data and EPC tables print what they hold, and totals still add up to their rows.
     """
     if value is None:
         return "--"
@@ -137,16 +140,29 @@ def format_cumulative_risk(value: float | None, digits: int = CUMULATIVE_SIG_FIG
 
 
 def format_hazard_index(value: float | None, digits: int = CUMULATIVE_SIG_FIGS) -> str:
-    """Cumulative hazard index as the tables print it: one significant figure, so 3.79 is 4."""
+    """Cumulative hazard index as the summary tables print it: one figure, so 3.79 is 4."""
     if value is None:
         return "--"
     if value == 0:
         return "0"
     rounded = round_to_significant(value, digits)
     exponent = math.floor(math.log10(abs(rounded)))
+    if exponent < -2:
+        # A small hazard quotient reads better in scientific notation, as the tables show it.
+        return f"{rounded:.{digits - 1}E}"
     if exponent >= digits - 1:
         return f"{rounded:.0f}"
     return f"{rounded:.{digits - 1 - exponent}f}"
+
+
+def format_chemical_risk(value: float | None, digits: int = CHEMICAL_SIG_FIGS) -> str:
+    """A chemical's own cancer risk in a summary table: two significant figures, 2.5E-05."""
+    return format_cumulative_risk(value, digits)
+
+
+def format_chemical_hq(value: float | None, digits: int = CHEMICAL_SIG_FIGS) -> str:
+    """A chemical's own hazard quotient in a summary table: two significant figures."""
+    return format_hazard_index(value, digits)
 
 
 def cumulative(scenarios: list[ScenarioResult], combinations: dict[str, list[str]],

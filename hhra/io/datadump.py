@@ -54,19 +54,25 @@ MATRIX_MEDIUM = {
 #: Qualifiers that mark a non-detect (R2.2); the result then carries the limit.
 NONDETECT_FLAGS = {"U", "UJ"}
 
+#: Qualifiers that reject a result (R2.1). Rejected results are dropped and logged.
+REJECTED_FLAGS = {"R"}
+
 UNIT_FIXES = {"UG/M3": "ug/m3", "MG/L": "mg/L", "UG/L": "ug/L", "MG/KG": "mg/kg",
               "PERCENT": "percent", "MOL %": "mol %"}
 
 
 def read_dump(path: str | Path, sheet: int | str = 0, grouping: "Grouping | None" = None,
-              reportable_column: str | None = "BEST_RESULT") -> tuple[pd.DataFrame, list[dict]]:
+              reportable_column: str | None = "BEST_RESULT",
+              drop_rejected: bool = True) -> tuple[pd.DataFrame, list[dict]]:
     """Read the dump and return (dataset in template fields, log entries)."""
     frame = pd.read_excel(path, sheet_name=sheet)
-    return convert(frame, grouping=grouping, reportable_column=reportable_column)
+    return convert(frame, grouping=grouping, reportable_column=reportable_column,
+                   drop_rejected=drop_rejected)
 
 
 def convert(frame: pd.DataFrame, grouping: "Grouping | None" = None,
-            reportable_column: str | None = "BEST_RESULT") -> tuple[pd.DataFrame, list[dict]]:
+            reportable_column: str | None = "BEST_RESULT",
+            drop_rejected: bool = True) -> tuple[pd.DataFrame, list[dict]]:
     """Convert a dump frame into the template fields, with the project's grouping fields."""
     log: list[dict] = []
     missing = [c for c in COLUMNS if c not in frame.columns]
@@ -103,15 +109,21 @@ def convert(frame: pd.DataFrame, grouping: "Grouping | None" = None,
     data["sample_type"] = data["sample_type"].astype(str).str.strip().str.upper()
     parents, splits = _parent_sample_ids(data, log)
     data["parent_sample_id"] = parents
-    # A second normal sample name in one event (a split, a second laboratory, or a name
-    # that differs only in letter case) is treated as a replicate of that event's normal
-    # sample, so R3.3 collapses it with the rest. R2.6 then has a single result to judge.
+    # A further sample name in one event is a second analysis of that sample, so R3.3
+    # collapses it with the rest and R2.6 then has a single result to judge.
     data.loc[splits, "sample_type"] = "FR"
+    # A field duplicate whose event holds no normal sample is kept as a regular sample
+    # (Mike, 2026-12-23).
+    data.loc[(data["sample_type"] == "FD") & (parents == data["sample_id"].astype(str)),
+             "sample_type"] = "N"
 
-    rejected = int((data["validation_qualifier"] == "R").sum())
-    if rejected:
-        log.append({"rule": "R2.1", "action": "rejected results present, dropped downstream",
-                    "rows": rejected})
+    rejected = data["validation_qualifier"].isin(REJECTED_FLAGS)
+    if rejected.any():
+        log.append({"rule": "R2.1", "action": "rejected result dropped",
+                    "rows": int(rejected.sum()),
+                    "qualifiers": sorted(set(data.loc[rejected, "validation_qualifier"]))})
+    if drop_rejected:
+        data = data[~rejected]
     log.append({"rule": "R1.1", "action": "read data dump", "rows": int(len(data)),
                 "media": sorted(data["medium"].dropna().unique().tolist())})
     data = data.reset_index(drop=True)
@@ -125,11 +137,9 @@ def _parent_sample_ids(data: pd.DataFrame, log: list[dict]) -> tuple[pd.Series, 
     """Pair each field duplicate with the normal sample from the same sample event.
 
     The dump carries no parent-sample column, so the event is location, date, matrix and
-    depth interval. Sample names in one event that differ only in letter case are the
-    same sample and are pooled. Names that differ otherwise (a ``_EMAX`` or ``FF``
-    suffix, say) are left as separate samples and logged: they can be a second
-    laboratory, a split, or a filtered and unfiltered pair, and only the project knows
-    which. Pooling them would quietly average a dissolved result with a total one.
+    depth interval. Every sample name in one event belongs to that event: the suffixes
+    (``_EMAX``, ``_DIOX``, ``FF``, ``B``) record the analytical method, not a different
+    sample (Mike, 2026-12-23), so they are pooled and resolved by the duplicate rule.
 
     Returns the parent sample id per row and a mask of the rows pooled into another name.
     """
@@ -145,29 +155,20 @@ def _parent_sample_ids(data: pd.DataFrame, log: list[dict]) -> tuple[pd.Series, 
     data = data.assign(_event=parts[0].str.cat(parts[1:], sep="|"))
     names = data["sample_id"].astype(str)
     is_dup = data["sample_type"] == "FD"
-    normals = data[~is_dup].assign(_upper=names[~is_dup].str.upper())
-    # One name per event for the field duplicates to hang off, and one canonical spelling
-    # per sample name so that case variants of the same name pool together.
-    event_parent = normals.groupby("_event")["sample_id"].agg(
+    # One name per event, which every other name in that event hangs off.
+    event_parent = data[~is_dup].groupby("_event")["sample_id"].agg(
         lambda n: sorted(set(n), key=lambda x: (str(x).upper(), str(x)))[0])
-    canonical = normals.groupby("_upper")["sample_id"].agg(lambda n: sorted(set(n))[0])
-
-    parents = names.where(~is_dup, "").copy()
-    parents[is_dup] = data.loc[is_dup, "_event"].map(event_parent).fillna("")
-    parents[~is_dup] = names[~is_dup].str.upper().map(canonical).fillna(names[~is_dup])
+    parents = data["_event"].map(event_parent).fillna("")
+    parents = parents.where(parents != "", names)
     splits = (~is_dup) & (parents != names)
-    orphans = int((is_dup & (parents == "")).sum())
-    if orphans:
-        log.append({"rule": "R3.3", "action": "field duplicate with no normal sample in its event",
-                    "rows": orphans})
+    orphan = is_dup & (parents == names)
+    if orphan.any():
+        log.append({"rule": "R3.3", "action": "field duplicate with no normal sample in its event, "
+                                              "kept as a regular sample",
+                    "rows": int(orphan.sum())})
     if splits.any():
-        log.append({"rule": "R1.1", "action": "sample names differing only in letter case, pooled",
-                    "rows": int(splits.sum()), "events": int(data.loc[splits, "_event"].nunique())})
-    distinct = data[~is_dup].assign(_u=names[~is_dup].str.upper()).groupby("_event")["_u"].nunique()
-    several = distinct[distinct > 1]
-    if len(several):
-        log.append({"rule": "R2.6", "action": "sample event with more than one normal sample name, "
-                                              "left as separate samples for review",
-                    "events": int(len(several)),
-                    "examples": sorted(several.index)[:5]})
+        log.append({"rule": "R2.6", "action": "further sample name in one sample event, pooled "
+                                              "with that event's sample",
+                    "rows": int(splits.sum()),
+                    "events": int(data.loc[splits, "_event"].nunique())})
     return parents, splits

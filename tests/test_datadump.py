@@ -51,7 +51,7 @@ def dump():
 
 def test_matrix_becomes_a_medium(dump):
     """The depth cut is a grouping field, so the medium stays the matrix's medium."""
-    data, _ = convert(dump)
+    data, _ = convert(dump, drop_rejected=False)
     media = dict(zip(data["sample_id"], data["medium"]))
     assert media["SB-01-0.5"] == "Soil"
     assert media["SB-01-08"] == "Soil"
@@ -60,21 +60,21 @@ def test_matrix_becomes_a_medium(dump):
 
 
 def test_nondetect_flags_and_units(dump):
-    data, _ = convert(dump)
+    data, _ = convert(dump, drop_rejected=False)
     row = data.set_index("sample_id").loc["SB-01-08"]
     assert row["detect_flag"] == "N" and row["validation_qualifier"] == "U"
     assert data.set_index("sample_id").loc["MW-03-2Q24", "units"] == "ug/L"
 
 
 def test_field_duplicates_pair_on_the_sample_event(dump):
-    data, _ = convert(dump)
+    data, _ = convert(dump, drop_rejected=False)
     parents = dict(zip(data["sample_id"], data["parent_sample_id"]))
     assert parents["SB-01-0.5B"] == "SB-01-0.5"
     assert parents["SB-01-08B"] == "SB-01-08"
 
 
 def test_duplicate_rule_keeps_the_max_detect_and_the_min_limit(dump):
-    data, _ = convert(dump, reportable_column=None)
+    data, _ = convert(dump, reportable_column=None, drop_rejected=False)
     reduced, log = resolve_duplicates(data, prefer_reportable=False)
     kept = dict(zip(reduced["sample_id"], reduced["result"]))
     assert kept["SB-01-0.5"] == 0.0056      # both detects: the higher
@@ -89,24 +89,21 @@ def test_the_dumps_best_result_flag_wins_over_the_value_rule(dump):
     assert dict(zip(reduced["sample_id"], reduced["result"]))["SB-01-08"] == 0.011
 
 
-def test_names_differing_only_in_case_are_one_sample(dump):
+def test_further_sample_names_in_one_event_are_pooled(dump):
+    """The suffixes record the analytical method, not a different sample."""
     data, log = convert(dump)
     reduced, _ = resolve_duplicates(data)
     assert list(reduced[reduced["cas_rn"] == "79-01-6"]["result"]) == [3.2]
-    assert any("letter case" in e["action"] for e in log)
-
-
-def test_a_second_sample_name_in_one_event_is_left_for_review(dump):
-    """A FF suffix can be a filtered pair, so the reader logs it instead of pooling."""
-    data, log = convert(dump)
-    reduced, _ = resolve_duplicates(data)
-    assert sorted(reduced[reduced["cas_rn"] == "7440-38-2"]["result"]) == [1.5, 4.0]
+    assert list(reduced[reduced["cas_rn"] == "7440-38-2"]["result"]) == [4.0]
     assert any(e["rule"] == "R2.6" for e in log)
 
 
-def test_rejected_results_are_counted_for_the_log(dump):
-    _, log = convert(dump)
+def test_rejected_results_are_dropped(dump):
+    data, log = convert(dump)
+    assert "218-01-9" not in set(data["cas_rn"])            # the R-flagged chrysene
     assert any(e["rule"] == "R2.1" and e["rows"] == 1 for e in log)
+    kept, _ = convert(dump, drop_rejected=False)
+    assert "218-01-9" in set(kept["cas_rn"])
 
 
 def test_reportable_flag_settles_a_split_when_asked(dump):
@@ -126,3 +123,14 @@ def test_reportable_flag_settles_a_split_when_asked(dump):
 def test_missing_columns_are_reported(dump):
     with pytest.raises(ValueError, match="missing columns"):
         convert(dump.drop(columns=["CAS Number"]))
+
+
+def test_a_field_duplicate_without_a_normal_sample_is_a_regular_sample(dump):
+    """Mike, 2026-12-23: treat an unmatched field duplicate as a regular sample."""
+    frame = dump[dump["Sample Name"] != "SB-01-0.5"].copy()
+    data, log = convert(frame)
+    row = data.set_index("sample_id").loc["SB-01-0.5B"]
+    assert row["sample_type"] == "N" and row["parent_sample_id"] == "SB-01-0.5B"
+    assert any(e["rule"] == "R3.3" and "regular sample" in e["action"] for e in log)
+    reduced, _ = resolve_duplicates(data)
+    assert 0.0042 in set(reduced["result"])
