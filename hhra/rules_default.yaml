@@ -48,8 +48,20 @@ copc:                  # R6.3 - R6.8
   low_frequency_exclusion: false
   background_exclusion: false
 
-epc:                   # R6.10 and EPC rule (decided 2026-12-10)
+epc:                   # R6.10 and EPC rule (decided 2026-12-10, thresholds 2026-12-21)
   ucl_choice: max_suggested
-  min_results_for_ucl: 8
-  min_detects_for_ucl: 5
+  # ProUCL 5.2 user's guide (USEPA 2022). Site-specific requirements change these;
+  # 8 results is a common alternative.
+  min_results_for_ucl: 10
+  min_detects_for_ucl: 4
   cap_at_max_detect: true
+
+risk:                  # Risk characterisation (target_risk and target_hq are above)
+  target_organ_hi: separate_table   # separate_table | none
+  cumulative_combinations:          # Editable per run; these are the standard set
+    "Surface sediment and surface water": [Sediment, Surface Water]
+    "Surface soil and groundwater": [Surface Soil, Groundwater]
+    "Subsurface soil and groundwater": [Subsurface Soil, Groundwater]
+
+output:
+  style: both          # rags_d | prelim | both
