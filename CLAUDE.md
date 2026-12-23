@@ -13,4 +13,8 @@
   the workbook, and check new equations against it.
 - Cumulative cancer risks and hazard indices, by medium and by receptor, print to ONE significant figure
   (HI 3.79 shows as 4, risk 8.7E-05 as 9E-05). Round on output only; stored values stay full precision.
+- The analytical data dump is bare bones (Mike, 2026-12-23): site, exposure area, depth group
+  (surface soil 0 to 0.5, 0 to 1 or 0 to 2 ft; mixed-zone soil 0 to 10 or 0 to 15 ft), aquifer or
+  hydrostratigraphic zone and temporal group are project-specific lookups in `hhra/grouping.py`, never
+  hard-coded. A result can belong to several depth groups at once.
 - Run `pytest` before pushing.

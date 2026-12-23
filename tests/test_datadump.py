@@ -49,12 +49,13 @@ def dump():
     return frame
 
 
-def test_matrix_and_depth_become_a_medium(dump):
+def test_matrix_becomes_a_medium(dump):
+    """The depth cut is a grouping field, so the medium stays the matrix's medium."""
     data, _ = convert(dump)
     media = dict(zip(data["sample_id"], data["medium"]))
-    assert media["SB-01-0.5"] == "Surface soil"
-    assert media["SB-01-08"] == "Subsurface soil"
-    assert media["SD-04"] == "Surface sediment"
+    assert media["SB-01-0.5"] == "Soil"
+    assert media["SB-01-08"] == "Soil"
+    assert media["SD-04"] == "Sediment"
     assert media["MW-02-2Q24"] == "Groundwater"
 
 

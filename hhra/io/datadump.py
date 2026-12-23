@@ -5,12 +5,20 @@ below. It has no parent-sample column, so field duplicates are paired on the sam
 event: location, date, matrix and depth interval. Everything else is a rename, a unit
 tidy-up or a flag translation; no result is changed here, and every assumption the
 reader makes is written to its log.
+
+The dump is bare bones. Exposure units, depth groups, zones and temporal groups are
+project-specific lookups: pass a :class:`hhra.grouping.Grouping` and they are added here,
+otherwise the dataset carries the medium and the raw depths alone.
 """
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pandas as pd
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..grouping import Grouping
 
 #: Dump column -> template field.
 COLUMNS = {
@@ -31,7 +39,7 @@ COLUMNS = {
     "Reporting Limit": "rl",
 }
 
-#: Matrix code -> medium. Soil is split into surface and subsurface by depth (R5.2).
+#: Matrix code -> medium. Depth cuts are a grouping field, not part of the medium.
 MATRIX_MEDIUM = {
     "SO": "Soil",
     "SE": "Sediment",
@@ -50,16 +58,16 @@ UNIT_FIXES = {"UG/M3": "ug/m3", "MG/L": "mg/L", "UG/L": "ug/L", "MG/KG": "mg/kg"
               "PERCENT": "percent", "MOL %": "mol %"}
 
 
-def read_dump(path: str | Path, sheet: int | str = 0, surface_max_ft: float = 0.5,
+def read_dump(path: str | Path, sheet: int | str = 0, grouping: "Grouping | None" = None,
               reportable_column: str | None = "BEST_RESULT") -> tuple[pd.DataFrame, list[dict]]:
     """Read the dump and return (dataset in template fields, log entries)."""
     frame = pd.read_excel(path, sheet_name=sheet)
-    return convert(frame, surface_max_ft=surface_max_ft, reportable_column=reportable_column)
+    return convert(frame, grouping=grouping, reportable_column=reportable_column)
 
 
-def convert(frame: pd.DataFrame, surface_max_ft: float = 0.5,
+def convert(frame: pd.DataFrame, grouping: "Grouping | None" = None,
             reportable_column: str | None = "BEST_RESULT") -> tuple[pd.DataFrame, list[dict]]:
-    """Convert a dump frame into the template fields."""
+    """Convert a dump frame into the template fields, with the project's grouping fields."""
     log: list[dict] = []
     missing = [c for c in COLUMNS if c not in frame.columns]
     if missing:
@@ -78,11 +86,6 @@ def convert(frame: pd.DataFrame, surface_max_ft: float = 0.5,
         log.append({"rule": "R1.2", "action": "matrix code not mapped to a medium",
                     "matrix": unknown, "rows": int(data["matrix"].isin(unknown).sum())})
     data["medium"] = data["matrix"].map(MATRIX_MEDIUM)
-    soil = data["medium"].isin(["Soil", "Sediment"])
-    surface = soil & (pd.to_numeric(data["depth_top_ft"], errors="coerce") <= surface_max_ft)
-    data.loc[soil, "medium"] = "Subsurface " + data.loc[soil, "medium"].str.lower()
-    data.loc[surface, "medium"] = "Surface " + data.loc[surface, "medium"].str.replace(
-        "Subsurface ", "", regex=False)
 
     data["units"] = data["units"].astype(str).str.strip().replace(UNIT_FIXES)
     data["validation_qualifier"] = data["validation_qualifier"].fillna("").astype(str).str.strip()
@@ -111,7 +114,11 @@ def convert(frame: pd.DataFrame, surface_max_ft: float = 0.5,
                     "rows": rejected})
     log.append({"rule": "R1.1", "action": "read data dump", "rows": int(len(data)),
                 "media": sorted(data["medium"].dropna().unique().tolist())})
-    return data.reset_index(drop=True), log
+    data = data.reset_index(drop=True)
+    if grouping is not None:
+        data, group_log = grouping.apply(data)
+        log += group_log
+    return data, log
 
 
 def _parent_sample_ids(data: pd.DataFrame, log: list[dict]) -> tuple[pd.Series, pd.Series]:

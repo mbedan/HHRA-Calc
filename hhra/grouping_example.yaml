@@ -1,0 +1,35 @@
+# Project grouping settings (one file per project). Everything here is a lookup on top of
+# the analytical data dump, which carries no grouping fields of its own.
+# Pass it with `hhra import-dump --grouping grouping.yaml`.
+
+grouping:
+
+  # Exposure area each location belongs to. Write it either way round:
+  #   EU-1: [SB-01, SB-02]        or        SB-01: EU-1
+  exposure_units:
+    EU-1 Former fire training area: [SB-01, SB-02, SB-03]
+    EU-2 Drainage ditch: [SD-01, SW-01]
+
+  # Site, where one dataset spans several.
+  sites:
+    Site01: [SB-01, SB-02, SB-03, SD-01, SW-01]
+
+  # Aquifer or hydrostratigraphic zone per monitoring location.
+  zones:
+    A zone (shallow): [MW-01, MW-02]
+    B zone: [MW-10, MW-11]
+
+  # Depth groups per medium, in feet below ground surface. A result can sit in more than
+  # one: 0 to 0.5 feet is also inside the 0 to 10 foot mixed zone, and both cuts are
+  # reported. top_max and bottom_max are inclusive.
+  depth_groups:
+    Soil:
+      - {name: Surface soil (0 to 0.5 ft bgs), top_min: 0, top_max: 0, bottom_max: 0.5}
+      - {name: Mixed-zone soil (0 to 10 ft bgs), top_min: 0, bottom_max: 10}
+    Sediment:
+      - {name: Surface sediment (0 to 0.5 ft bgs), top_min: 0, top_max: 0, bottom_max: 0.5}
+
+  # Temporal groups: sampling events, or the window a dataset is cut to (R5.4).
+  temporal_groups:
+    - {name: RI first event, start: 2024-01-01, end: 2024-06-30}
+    - {name: Last two years, start: 2024-01-01}

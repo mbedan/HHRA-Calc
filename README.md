@@ -14,6 +14,10 @@ the inhalation routes and the report writers come next.
 
 1. Fill in the concentration data template (`hhra template` writes it), or import an existing
    analytical data dump (`hhra import-dump tblDataDump.xlsx -o dataset.xlsx --log log.json`).
+   A data dump carries no grouping fields, so pass the project's own lookups with
+   `--grouping grouping.yaml`: exposure units, depth groups, aquifer or hydrostratigraphic
+   zones and temporal groups. A result can belong to several depth groups at once, since
+   surface soil sits inside the mixed zone.
 2. Data reduction: QC, units, duplicates, COPC screen; writes the ProUCL input files.
 3. Run ProUCL 5.2, then ProUCL Ripper, on those files.
 4. EPC step: reads the Ripper export; EPC = max suggested UCL, capped at the max detect.
@@ -61,6 +65,8 @@ hhra/
   epc.py               EPC selection
   io/template.py       input data template
   io/datadump.py       reader for an ERPIMS-style analytical data dump
+  grouping.py          project grouping fields (exposure units, depth groups, zones, time)
+  grouping_example.yaml  example project grouping settings
   cli.py               `hhra` command
 tests/
 docs/

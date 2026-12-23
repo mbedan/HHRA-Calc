@@ -19,8 +19,9 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("-o", "--out", default="dataset.xlsx", help="Where to write the dataset")
     d.add_argument("--log", default=None, help="Where to write the reduction log (JSON)")
     d.add_argument("--sheet", default=0, help="Sheet name or index")
-    d.add_argument("--surface-max-ft", type=float, default=0.5,
-                   help="Deepest top-of-interval still counted as surface soil or sediment")
+    d.add_argument("--grouping", default=None,
+                   help="Project grouping settings (exposure units, depth groups, zones, "
+                        "temporal groups); see hhra/grouping_example.yaml")
     d.add_argument("--ignore-best-result", action="store_true",
                    help="Judge splits on the values alone, ignoring the dump's reportable flag")
     d.add_argument("--no-reduce", action="store_true", help="Skip the duplicate rule (R3.3)")
@@ -33,13 +34,14 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def _import_dump(args: argparse.Namespace) -> None:
+    from .grouping import Grouping
     from .io.datadump import read_dump
     from .reduce.duplicates import resolve_duplicates
 
     sheet = int(args.sheet) if str(args.sheet).isdigit() else args.sheet
     flag = None if args.ignore_best_result else "BEST_RESULT"
-    data, log = read_dump(args.path, sheet=sheet, surface_max_ft=args.surface_max_ft,
-                          reportable_column=flag)
+    grouping = Grouping.from_yaml(args.grouping) if args.grouping else None
+    data, log = read_dump(args.path, sheet=sheet, grouping=grouping, reportable_column=flag)
     print(f"Read {len(data):,} results from {args.path}")
     if not args.no_reduce:
         data, dup_log = resolve_duplicates(data, prefer_reportable=not args.ignore_best_result)
