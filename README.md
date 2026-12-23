@@ -12,7 +12,8 @@ the inhalation routes and the report writers come next.
 
 ## Workflow
 
-1. Fill in the concentration data template (`hhra template` writes it).
+1. Fill in the concentration data template (`hhra template` writes it), or import an existing
+   analytical data dump (`hhra import-dump tblDataDump.xlsx -o dataset.xlsx --log log.json`).
 2. Data reduction: QC, units, duplicates, COPC screen; writes the ProUCL input files.
 3. Run ProUCL 5.2, then ProUCL Ripper, on those files.
 4. EPC step: reads the Ripper export; EPC = max suggested UCL, capped at the max detect.
@@ -59,6 +60,7 @@ hhra/
   risk.py              ELCR, HQ, totals, contributions, target-organ HIs
   epc.py               EPC selection
   io/template.py       input data template
+  io/datadump.py       reader for an ERPIMS-style analytical data dump
   cli.py               `hhra` command
 tests/
 docs/

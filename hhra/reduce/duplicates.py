@@ -1,6 +1,7 @@
 """R3.3 - Resolve field duplicates, replicates and splits against their parent sample.
 
-Rules (decided 2026-12-10):
+A ``reportable`` column, where the source data has one, settles a split or a reanalysis
+first (R2.6). Otherwise, rules decided 2026-12-10:
   * all results detected      -> maximum detected value
   * all results non-detect    -> minimum reporting limit
   * detects and non-detects   -> the detect (maximum if several)
@@ -14,7 +15,16 @@ DUP_TYPES = {"FD", "FR", "SPLIT"}
 KEY = ["parent_key", "cas_rn", "fraction"]
 
 
-def _pick(group: pd.DataFrame, both_detects: str = "max") -> pd.Series:
+def _pick(group: pd.DataFrame, both_detects: str = "max",
+          prefer_reportable: bool = True) -> pd.Series:
+    # R2.6: where the source database flags one result as the reportable one, that flag
+    # settles a split or a reanalysis before the value rules are applied.
+    if prefer_reportable and "reportable" in group:
+        flagged = group[group["reportable"].astype(str).str.upper() == "Y"]
+        if len(flagged) == 1:
+            return flagged.iloc[0]
+        if len(flagged) > 1:
+            group = flagged
     detects = group[group["detect_flag"] == "Y"]
     if len(detects):
         if both_detects == "mean" and len(detects) > 1:
@@ -25,7 +35,8 @@ def _pick(group: pd.DataFrame, both_detects: str = "max") -> pd.Series:
     return group.loc[group["result"].idxmin()]
 
 
-def resolve_duplicates(df: pd.DataFrame, both_detects: str = "max") -> tuple[pd.DataFrame, list[dict]]:
+def resolve_duplicates(df: pd.DataFrame, both_detects: str = "max",
+                       prefer_reportable: bool = True) -> tuple[pd.DataFrame, list[dict]]:
     """Collapse duplicate samples onto their parents. Returns (reduced data, log entries)."""
     data = df.copy()
     if "fraction" not in data:
@@ -54,7 +65,7 @@ def resolve_duplicates(df: pd.DataFrame, both_detects: str = "max") -> tuple[pd.
             continue
         parent = group[group["sample_type"] != "FD"]
         parent = parent[parent["sample_id"] == parent["parent_key"]]
-        chosen = _pick(group, both_detects).copy()
+        chosen = _pick(group, both_detects, prefer_reportable).copy()
         if len(parent):
             p = parent.iloc[0]
             for col in ("sample_id", "location_id", "sample_date", "sample_type", "parent_sample_id"):
